@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Map Presence Dashboard</title>
+<style>
+:root{color-scheme:light;--bg:#eef1ee;--card:#fff;--tx:#12262b;--mu:#62757a;--bd:#dde4e1;--ac:#0f6e7a;--ac-t:#e1f0f1;--pin:#e4572e;--gr:#1b8a4b;--rd:#c8372d;--am:#b7791f;--r:10px}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0d1a1d;--card:#142428;--tx:#e6efee;--mu:#8ba0a4;--bd:#25393e;--ac:#46b3c0;--ac-t:#173a40;--pin:#ff7a52;--gr:#4cc98a;--rd:#ff7b70;--am:#e6b450}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
+.logo svg{width:26px;height:26px}
+.logo small{display:block;font-weight:400;font-size:12px;color:var(--mu)}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+[hidden]{display:none!important}
+#login{min-height:100vh;display:grid;place-items:center;padding:20px}
+#login .card{width:100%;max-width:380px;margin:0}
+#login .logo{margin-bottom:16px}
+#login .f{grid-template-columns:1fr}
+#lerr{color:var(--rd);font-size:13px;min-height:18px;margin:10px 0 0}
+#st{font-size:12px}
+nav{display:flex;gap:4px;padding:10px 20px;overflow-x:auto}
+nav button{border:0;background:none;color:var(--mu);font:inherit;font-weight:600;padding:8px 14px;border-radius:8px;cursor:pointer;white-space:nowrap}
+nav button.on{background:var(--ac);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:0 20px 40px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:var(--r);padding:18px;margin-bottom:16px}
+h3{margin:0 0 12px;font-size:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--bd);border-radius:var(--r);padding:14px 16px}
+.kpi span{display:block;color:var(--mu);font-size:13px}
+.kpi b{display:block;font-size:26px;margin:2px 0}
+.kpi small{color:var(--mu);font-size:12px}
+.kpi.main{background:var(--ac);border-color:var(--ac)}
+.kpi.main span,.kpi.main small{color:rgba(255,255,255,.8)}.kpi.main b{color:#fff;font-size:30px}
+.g{color:var(--gr)}.r{color:var(--rd)}.a{color:var(--am)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+.w{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--bd);white-space:nowrap}
+th{color:var(--mu);font-weight:600;font-size:13px}
+td.n,th.n{text-align:right}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--ac-t)}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+label{display:grid;gap:4px;font-size:13px;color:var(--mu)}
+input,select{font:inherit;padding:9px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);min-width:0}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+button.p{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer}
+button.s{background:none;border:1px solid var(--bd);color:var(--tx);border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+button.x{background:none;border:0;color:var(--rd);cursor:pointer;font:inherit}
+.tag{border:0;border-radius:99px;padding:2px 10px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.tag.paid{background:#d5f0e0;color:#14663a}.tag.pending{background:#fbeccb;color:#8a5a0c}
+.bars{display:flex;align-items:flex-end;gap:10px;height:190px;padding-top:10px;overflow-x:auto}
+.bc{flex:1;min-width:54px;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end;gap:4px}
+.pair{display:flex;align-items:flex-end;gap:3px;height:140px;width:100%;justify-content:center}
+.pair i{display:block;width:40%;max-width:22px;border-radius:4px 4px 0 0;min-height:2px}
+.pair .rv{background:var(--ac)}.pair .ex{background:var(--pin)}
+.bc em{font-style:normal;font-size:12px;color:var(--mu)}.bc u{text-decoration:none;font-size:12px;font-weight:700}
+.key{display:flex;gap:14px;font-size:12px;color:var(--mu);margin-bottom:6px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.row{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:14px}
+.row .nm{width:150px;flex:none;overflow:hidden;text-overflow:ellipsis}
+.row .tr{flex:1;height:10px;background:var(--bg);border-radius:6px;overflow:hidden}
+.row .tr i{display:block;height:100%;background:var(--ac);border-radius:6px}
+.row .v{width:80px;text-align:right;flex:none;font-weight:600}
+.empty{color:var(--mu);padding:14px 0}
+.note{color:var(--mu);font-size:13px;margin:8px 0 0}
+</style>
+</head>
+<body>
+<div id="login"><div class="card"><div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7z" fill="#e4572e"/><circle cx="12" cy="9" r="2.8" fill="#fff"/></svg><div>Map Presence<small>Sign in to your dashboard</small></div></div><div class="f"><label>Email<input type="email" id="le" autocomplete="username"></label><label>Password<input type="password" id="lp" autocomplete="current-password" onkeydown="if(event.key==='Enter')signIn()"></label><button class="p" onclick="signIn()">Sign in</button></div><p id="lerr"></p></div></div>
+<div id="app" hidden>
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7z" fill="#e4572e"/><circle cx="12" cy="9" r="2.8" fill="#fff"/></svg>
+    <div>Map Presence<small>Business dashboard</small></div>
+  </div>
+  <div class="tools"><label style="display:flex;align-items:center;gap:8px">Month <select id="mo" onchange="M=this.value;render()"></select></label><span id="st"></span><span id="who" style="color:var(--mu);font-size:13px"></span><button class="s" onclick="sync()">Sync</button><button class="s" onclick="signOut()">Sign out</button></div>
+</header>
+<nav>
+  <button data-t="dash" onclick="go('dash')">Overview</button>
+  <button data-t="orders" onclick="go('orders')">Orders</button>
+  <button data-t="exps" onclick="go('exps')">Expenses</button>
+  <button data-t="svc" onclick="go('svc')">Services</button>
+  <button data-t="data" onclick="go('data')">Backup</button>
+</nav>
+<main id="v"></main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
+
+<script>
+const $=s=>document.querySelector(s);
+const K='mappresence_dashboard_v1';
+const CATS=['Ads','Domain','Editor / content','Tools / software','Other'];
+let S,T='dash',M='all';
+
+const SUPABASE_URL='https://chmmmaavxusjouipynjn.supabase.co';
+const SUPABASE_KEY='sb_publishable_yiBMHZlzR9wRejEIPQzsLg_B8D5rotj';
+let sb=null,user=null,saveT=null;
+const blank=()=>({services:[
+  {name:'Google Maps setup',price:150},{name:'Monthly management',price:50},{name:'Extra location',price:90},
+  {name:'Website',price:0},{name:'Social media',price:0}],orders:[],expenses:[]});
+function setStatus(t,c){const e=$('#st');e.textContent=t;e.className=c||''}
+async function load(){
+  S=blank();
+  try{
+    const {data,error}=await sb.from('app_data').select('data').eq('user_id',user.id).maybeSingle();
+    if(error)throw error;
+    if(data&&data.data&&Array.isArray(data.data.orders))S=data.data;
+    else{try{const l=JSON.parse(localStorage.getItem(K));if(l&&Array.isArray(l.orders)){S=l;save()}}catch(e){}}
+    setStatus('Synced','g');
+  }catch(e){setStatus('Not loaded','r');alert('Could not load your data: '+(e.message||e))}
+}
+function save(){
+  setStatus('Saving...','a');clearTimeout(saveT);
+  saveT=setTimeout(async()=>{
+    const {error}=await sb.from('app_data').upsert({user_id:user.id,data:S,updated_at:new Date().toISOString()});
+    if(error){setStatus('Not saved','r');alert('Could not save: '+error.message)}else setStatus('Saved','g');
+  },400);
+}
+async function boot(){
+  if(!window.supabase||SUPABASE_URL.startsWith('PASTE')){$('#lerr').textContent='Setup needed: add your Supabase URL and key in index.html (see SETUP.md).';return}
+  sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  const {data}=await sb.auth.getSession();
+  if(data.session){user=data.session.user;await start()}
+}
+async function start(){$('#login').hidden=true;$('#app').hidden=false;$('#who').textContent=user.email;await load();render()}
+async function signIn(){
+  if(!sb)return;$('#lerr').textContent='';
+  const {data,error}=await sb.auth.signInWithPassword({email:$('#le').value.trim(),password:$('#lp').value});
+  if(error){$('#lerr').textContent=error.message;return}
+  user=data.user;await start();
+}
+async function signOut(){await sb.auth.signOut();location.reload()}
+async function sync(){await load();render()}
+const uid=()=>Math.random().toString(36).slice(2,9);
+const today=()=>new Date().toISOString().slice(0,10);
+const fmt=n=>(n<0?'-':'')+'$'+Math.abs(+n||0).toLocaleString('en-US',{maximumFractionDigits:2});
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ml=m=>new Date(m+'-01').toLocaleString('en',{month:'short',year:'numeric',timeZone:'UTC'});
+const sum=(a,f)=>a.reduce((t,x)=>t+(+f(x)||0),0);
+const mk=d=>d.slice(0,7);
+const inM=d=>M==='all'||mk(d)===M;
+
+function mlist(){
+  const s=new Set([today().slice(0,7)]);
+  S.orders.forEach(o=>s.add(mk(o.date)));S.expenses.forEach(e=>s.add(mk(e.date)));
+  return [...s].sort().reverse();
+}
+function calc(m){
+  const o=S.orders.filter(x=>m==='all'||mk(x.date)===m);
+  const e=S.expenses.filter(x=>m==='all'||mk(x.date)===m);
+  const paid=o.filter(x=>x.status==='paid');
+  const rev=sum(paid,x=>x.amount),exp=sum(e,x=>x.amount);
+  return{o,e,paid,rev,exp,profit:rev-exp,pend:sum(o.filter(x=>x.status!=='paid'),x=>x.amount),ads:sum(e.filter(x=>x.cat==='Ads'),x=>x.amount)};
+}
+function go(t){T=t;render()}
+
+function render(){
+  const ms=mlist();if(M!=='all'&&!ms.includes(M))M='all';
+  $('#mo').innerHTML='<option value="all">All time</option>'+ms.map(m=>`<option value="${m}">${ml(m)}</option>`).join('');
+  $('#mo').value=M;
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===T));
+  $('#v').innerHTML=({dash,orders,exps,svc,data})[T]();
+}
+
+function dash(){
+  const c=calc(M),ms=mlist();
+  const label=M==='all'?'All time':ml(M);
+  const margin=c.rev>0?Math.round(c.profit/c.rev*100)+'% margin':'No paid revenue yet';
+  const roas=c.ads>0?(c.rev/c.ads).toFixed(1)+'x revenue per $1 of ads':'No ad spend';
+  const byS={};c.paid.forEach(x=>byS[x.service]=(byS[x.service]||0)+(+x.amount||0));
+  const byC={};c.e.forEach(x=>byC[x.cat]=(byC[x.cat]||0)+(+x.amount||0));
+  const bars=(o)=>{const k=Object.entries(o).sort((a,b)=>b[1]-a[1]);const mx=k.length?k[0][1]:1;
+    return k.length?k.map(([n,v])=>`<div class="row"><span class="nm">${esc(n)}</span><span class="tr"><i style="width:${Math.max(3,v/mx*100)}%"></i></span><span class="v">${fmt(v)}</span></div>`).join(''):'<div class="empty">Nothing recorded for this period.</div>'};
+  const cm=ms.slice(0,8).reverse().map(m=>({m,...calc(m)}));
+  const top=Math.max(1,...cm.map(x=>Math.max(x.rev,x.exp)));
+  return `
+  <div class="kpis">
+    <div class="kpi main"><span>Net profit · ${label}</span><b>${fmt(c.profit)}</b><small>${margin}</small></div>
+    <div class="kpi"><span>Revenue (paid)</span><b>${fmt(c.rev)}</b><small>${c.paid.length} paid orders</small></div>
+    <div class="kpi"><span>Pending payments</span><b class="a">${fmt(c.pend)}</b><small>${c.o.length-c.paid.length} unpaid orders</small></div>
+    <div class="kpi"><span>Total expenses</span><b class="r">${fmt(c.exp)}</b><small>${c.e.length} entries</small></div>
+    <div class="kpi"><span>Ad spend</span><b>${fmt(c.ads)}</b><small>${roas}</small></div>
+  </div>
+  <div class="card"><h3>Last months</h3>
+    <div class="key"><span><i style="background:var(--ac)"></i>Revenue</span><span><i style="background:var(--pin)"></i>Expenses</span></div>
+    <div class="bars">${cm.map(x=>`<div class="bc"><u class="${x.profit<0?'r':'g'}">${fmt(x.profit)}</u><div class="pair"><i class="rv" style="height:${x.rev/top*100}%"></i><i class="ex" style="height:${x.exp/top*100}%"></i></div><em>${ml(x.m)}</em></div>`).join('')}</div>
+  </div>
+  <div class="two">
+    <div class="card"><h3>Revenue by service · ${label}</h3>${bars(byS)}</div>
+    <div class="card"><h3>Expenses by category · ${label}</h3>${bars(byC)}</div>
+  </div>
+  <div class="card"><h3>Month by month</h3><div class="w"><table>
+    <tr><th>Month</th><th class="n">Orders</th><th class="n">Revenue</th><th class="n">Pending</th><th class="n">Ads</th><th class="n">Expenses</th><th class="n">Profit</th></tr>
+    ${ms.map(m=>{const x=calc(m);return `<tr class="click" onclick="M='${m}';go('dash')"><td>${ml(m)}</td><td class="n">${x.o.length}</td><td class="n">${fmt(x.rev)}</td><td class="n">${fmt(x.pend)}</td><td class="n">${fmt(x.ads)}</td><td class="n">${fmt(x.exp)}</td><td class="n ${x.profit<0?'r':'g'}"><b>${fmt(x.profit)}</b></td></tr>`}).join('')}
+  </table></div><p class="note">Profit = paid revenue minus all expenses. Click a month to filter the whole dashboard.</p></div>`;
+}
+
+function orders(){
+  const l=S.orders.filter(o=>inM(o.date)).sort((a,b)=>b.date.localeCompare(a.date));
+  return `<div class="card"><h3>Add order</h3><div class="f">
+    <label>Date<input type="date" id="od" value="${today()}"></label>
+    <label>Client<input id="oc" placeholder="Clinic or client name"></label>
+    <label>Service<select id="os" onchange="pf()">${S.services.map(s=>`<option>${esc(s.name)}</option>`).join('')}</select></label>
+    <label>Amount ($)<input type="number" step="0.01" min="0" id="oa" value="${S.services[0]?S.services[0].price:''}"></label>
+    <label>Status<select id="ost"><option value="paid">Paid</option><option value="pending">Pending</option></select></label>
+    <label>Note<input id="on" placeholder="Optional"></label>
+    <button class="p" onclick="addO()">Add order</button></div></div>
+  <div class="card"><h3>Orders (${l.length})</h3>${l.length?`<div class="w"><table>
+    <tr><th>Date</th><th>Client</th><th>Service</th><th class="n">Amount</th><th>Status</th><th>Note</th><th></th></tr>
+    ${l.map(o=>`<tr><td>${esc(o.date)}</td><td>${esc(o.client)}</td><td>${esc(o.service)}</td><td class="n">${fmt(o.amount)}</td><td><button class="tag ${o.status}" title="Click to change" onclick="tog('${o.id}')">${o.status==='paid'?'Paid':'Pending'}</button></td><td>${esc(o.note)}</td><td><button class="x" onclick="delO('${o.id}')">Delete</button></td></tr>`).join('')}
+    </table></div>`:'<div class="empty">No orders for this period. Add your first order above.</div>'}</div>`;
+}
+function pf(){const s=S.services.find(x=>x.name===$('#os').value);if(s)$('#oa').value=s.price}
+function addO(){
+  const c=$('#oc').value.trim(),a=parseFloat($('#oa').value);
+  if(!c||isNaN(a)||!$('#od').value){alert('Enter a client name, a date and an amount.');return}
+  S.orders.push({id:uid(),date:$('#od').value,client:c,service:$('#os').value,amount:a,status:$('#ost').value,note:$('#on').value.trim()});
+  save();render();
+}
+function tog(id){const o=S.orders.find(x=>x.id===id);o.status=o.status==='paid'?'pending':'paid';save();render()}
+function delO(id){if(confirm('Delete this order?')){S.orders=S.orders.filter(x=>x.id!==id);save();render()}}
+
+function exps(){
+  const l=S.expenses.filter(e=>inM(e.date)).sort((a,b)=>b.date.localeCompare(a.date));
+  return `<div class="card"><h3>Add expense</h3><div class="f">
+    <label>Date<input type="date" id="ed" value="${today()}"></label>
+    <label>Category<select id="ec">${CATS.map(c=>`<option>${c}</option>`).join('')}</select></label>
+    <label>Amount ($)<input type="number" step="0.01" min="0" id="ea"></label>
+    <label>Note<input id="en" placeholder="e.g. Meta campaign, mappresence.digital"></label>
+    <button class="p" onclick="addE()">Add expense</button></div></div>
+  <div class="card"><h3>Expenses (${l.length}) · ${fmt(sum(l,x=>x.amount))}</h3>${l.length?`<div class="w"><table>
+    <tr><th>Date</th><th>Category</th><th class="n">Amount</th><th>Note</th><th></th></tr>
+    ${l.map(e=>`<tr><td>${esc(e.date)}</td><td>${esc(e.cat)}</td><td class="n">${fmt(e.amount)}</td><td>${esc(e.note)}</td><td><button class="x" onclick="delE('${e.id}')">Delete</button></td></tr>`).join('')}
+    </table></div>`:'<div class="empty">No expenses for this period. Log your ad spend, domains and tools above.</div>'}</div>`;
+}
+function addE(){
+  const a=parseFloat($('#ea').value);
+  if(isNaN(a)||!$('#ed').value){alert('Enter a date and an amount.');return}
+  S.expenses.push({id:uid(),date:$('#ed').value,cat:$('#ec').value,amount:a,note:$('#en').value.trim()});
+  save();render();
+}
+function delE(id){if(confirm('Delete this expense?')){S.expenses=S.expenses.filter(x=>x.id!==id);save();render()}}
+
+function svc(){
+  return `<div class="card"><h3>Services and default prices</h3>
+  <div class="w"><table><tr><th>Service</th><th class="n">Default price ($)</th><th>Orders</th><th></th></tr>
+  ${S.services.map((s,i)=>`<tr><td>${esc(s.name)}</td><td class="n"><input type="number" step="0.01" min="0" value="${s.price}" style="width:100px" onchange="S.services[${i}].price=parseFloat(this.value)||0;save()"></td><td>${S.orders.filter(o=>o.service===s.name).length}</td><td><button class="x" onclick="delS(${i})">Remove</button></td></tr>`).join('')}
+  </table></div></div>
+  <div class="card"><h3>Add service</h3><div class="f">
+    <label>Name<input id="sn" placeholder="e.g. Beauty center scan"></label>
+    <label>Default price ($)<input type="number" step="0.01" min="0" id="sp"></label>
+    <button class="p" onclick="addS()">Add service</button></div>
+  <p class="note">Removing a service keeps its past orders in your reports.</p></div>`;
+}
+function addS(){
+  const n=$('#sn').value.trim();if(!n||S.services.some(s=>s.name===n)){alert('Enter a new, unique service name.');return}
+  S.services.push({name:n,price:parseFloat($('#sp').value)||0});save();render();
+}
+function delS(i){S.services.splice(i,1);save();render()}
+
+function data(){
+  return `<div class="card"><h3>Back up your data</h3>
+  <p class="note" style="margin:0 0 12px">Your data is saved in your private Supabase database and is the same on every device you sign in from. Export a backup now and then as an extra copy.</p>
+  <div class="tools" style="flex-wrap:wrap">
+    <button class="p" onclick="expJ()">Export backup (JSON)</button>
+    <button class="s" onclick="expC('orders')">Orders (CSV)</button>
+    <button class="s" onclick="expC('expenses')">Expenses (CSV)</button>
+    <button class="s" onclick="$('#imp').click()">Import backup</button>
+    <input type="file" id="imp" accept=".json" hidden onchange="impJ(this)">
+  </div></div>
+  <div class="card"><h3>Start over</h3><button class="s" style="color:var(--rd)" onclick="wipe()">Delete all data</button></div>`;
+}
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)}
+function expJ(){dl('map-presence-backup-'+today()+'.json',JSON.stringify(S,null,1),'application/json')}
+function expC(k){
+  const rows=S[k],cols=Object.keys(rows[0]||{id:1});
+  if(!rows.length){alert('Nothing to export yet.');return}
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  dl(k+'-'+today()+'.csv',[cols.join(',')].concat(rows.map(r=>cols.map(c=>q(r[c])).join(','))).join('\n'),'text/csv');
+}
+function impJ(el){
+  const f=el.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{const d=JSON.parse(r.result);
+    if(!Array.isArray(d.orders)||!Array.isArray(d.expenses)||!Array.isArray(d.services))throw 0;
+    if(!confirm('Replace the data in this browser with this backup?'))return;
+    S=d;save();render();
+  }catch(e){alert('This file is not a valid Map Presence backup.')}};
+  r.readAsText(f);
+}
+function wipe(){if(confirm('Delete everything? Export a backup first if you need it.')){S=blank();save();render()}}
+
+boot();
+</script>
+</body>
+</html>
