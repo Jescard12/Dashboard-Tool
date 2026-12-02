@@ -308,7 +308,9 @@ function certMsg(id,m){
 
 function subs(){
   const act=S.subs.filter(s=>s.active),ds=dueSoon();
-  const mrr=sum(act,s=>s.period==='year'?s.price/12:s.price);
+  const mon=act.filter(s=>s.period!=='year'),yrs=act.filter(s=>s.period==='year');
+  const mrr=sum(mon,s=>s.price);
+  const nextY=[...yrs].sort((a,b)=>a.due.localeCompare(b.due))[0];
   const list=[...S.subs].sort((a,b)=>(b.active-a.active)||a.due.localeCompare(b.due));
   const dflt=S.services.find(x=>x.name==='Monthly management')||S.services[0]||{name:'',price:''};
   const card=s=>{
@@ -332,7 +334,8 @@ function subs(){
       <p class="note">Use Mark renewed when they pay for the next period. Use Add payment to log an earlier payment without moving the renewal date.</p></div>
     <div><h3>Certificates</h3>${s.cert?`<div class="w"><table><tr><th>Milestone</th><th>Date</th><th>Status</th><th></th></tr>${certList(s).map(c=>crow(s,c)).join('')}</table></div>`:'<div class="empty">Certificates are off for this client.</div>'}</div></div></div>`};
   return `<div class="kpis">
-    <div class="kpi main"><span>Monthly recurring revenue</span><b>${fmt(mrr)}</b><small>${act.length} active clients (yearly fees count as price / 12)</small></div>
+    <div class="kpi main"><span>Monthly recurring revenue</span><b>${fmt(mrr)}</b><small>${mon.length} monthly subscribers</small></div>
+    <div class="kpi"><span>Yearly website fees</span><b>${fmt(sum(yrs,s=>s.price))}</b><small>${nextY?yrs.length+' website clients, next due '+esc(nextY.due)+' ('+esc(nextY.client)+')':'No yearly clients yet'}</small></div>
     <div class="kpi"><span>Renewals due soon</span><b class="a">${ds.filter(x=>msLeft(x.due)>=0).length}</b><small>Inside their reminder window</small></div>
     <div class="kpi"><span>Overdue</span><b class="r">${S.subs.filter(x=>x.active&&msLeft(x.due)<0).length}</b><small>Past the renewal date</small></div>
     <div class="kpi"><span>Certificates to send</span><b class="a">${certDue().length}</b><small>Due within 7 days</small></div></div>
