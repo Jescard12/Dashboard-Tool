@@ -120,7 +120,7 @@ async function load(){
     if(error)throw error;
     if(data&&data.data&&Array.isArray(data.data.orders))S=data.data;
     else{try{const l=JSON.parse(localStorage.getItem(K));if(l&&Array.isArray(l.orders)){S=l;save()}}catch(e){}}
-    if(!Array.isArray(S.subs))S.subs=[];setStatus('Synced','g');
+    fixS();setStatus('Synced','g');
   }catch(e){setStatus('Not loaded','r');alert('Could not load your data: '+(e.message||e))}
 }
 function save(){
@@ -188,7 +188,7 @@ function dash(){
     return k.length?k.map(([n,v])=>`<div class="row"><span class="nm">${esc(n)}</span><span class="tr"><i style="width:${Math.max(3,v/mx*100)}%"></i></span><span class="v">${fmt(v)}</span></div>`).join(''):'<div class="empty">Nothing recorded for this period.</div>'};
   const cm=ms.slice(0,8).reverse().map(m=>({m,...calc(m)}));
   const top=Math.max(1,...cm.map(x=>Math.max(x.rev,x.exp)));
-  return ban+`
+  return ban+certBan()+`
   <div class="kpis">
     <div class="kpi main"><span>Net profit · ${label}</span><b>${fmt(c.profit)}</b><small>${margin}</small></div>
     <div class="kpi"><span>Revenue (paid)</span><b>${fmt(c.rev)}</b><small>${c.paid.length} paid orders</small></div>
@@ -271,53 +271,119 @@ const cdc=(d,r)=>{const ms=msLeft(d);return ms<0?'r':ms<r*864e5?'a':'g'};
 function tick(){document.querySelectorAll('[data-due]').forEach(e=>{e.textContent=cd(e.dataset.due);e.className='cd '+cdc(e.dataset.due,+e.dataset.rem)})}
 function dueSoon(){return S.subs.filter(s=>s.active&&msLeft(s.due)<s.rem*864e5)}
 
+const MS=[3,6,12,18,24];
+const mlab=m=>m<12?m+' months':m===12?'1 year':m===18?'1.5 years':(m/12)+' years';
+function addMonths(d,n){
+  const [y,m,day]=d.split('-').map(Number);
+  const t=new Date(Date.UTC(y,m-1+n,1));
+  const dim=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).getUTCDate();
+  t.setUTCDate(Math.min(day,dim));return t.toISOString().slice(0,10);
+}
+function monthsWith(d){const a=d.split('-').map(Number),n=new Date();let m=(n.getFullYear()-a[0])*12+(n.getMonth()+1-a[1]);if(n.getDate()<a[2])m--;return Math.max(0,m)}
+const dayDiff=d=>Math.ceil((new Date(d+'T00:00:00')-Date.now())/864e5);
+function fixS(){
+  if(!Array.isArray(S.subs))S.subs=[];
+  S.subs.forEach(s=>{s.period=s.period||'month';s.start=s.start||addMonths(s.due,s.period==='year'?-12:-1);s.certs=s.certs||{};if(s.cert===undefined)s.cert=s.period==='month';s.tasks=s.tasks||[];s.notes=s.notes||''});
+  S.orders.forEach(o=>{if(!o.subId&&o.note==='Monthly renewal'){const s=S.subs.find(x=>x.client===o.client);if(s)o.subId=s.id}});
+}
+const certList=s=>s.cert?MS.map(m=>({m,date:addMonths(s.start,m),sent:s.certs[m]||''})):[];
+function certDue(){const r=[];S.subs.forEach(s=>{if(s.active)certList(s).forEach(c=>{if(!c.sent&&dayDiff(c.date)<=7)r.push({s,c})})});return r}
+function certBan(){
+  const l=certDue();if(!l.length)return '';
+  return '<div class="card" style="border-color:var(--am);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>Certificates to send:</b> '+l.map(x=>esc(x.s.client)+' ('+mlab(x.c.m)+')').join(', ')+'</span><button class="s" onclick="go(\'subs\')">Open subscribers</button></div>';
+}
+function crow(s,c){
+  const dd=dayDiff(c.date),id=s.id;let st,act='';
+  if(c.sent){st='<span class="g">Sent '+esc(c.sent)+'</span>';act='<button class="x" onclick="cert(\''+id+'\','+c.m+',0)">Undo</button>'}
+  else if(dd<=7){st='<span class="a">'+(dd<=0?'Send now':'Send in '+dd+' days')+'</span>';act='<button class="s" onclick="certMsg(\''+id+'\','+c.m+')">WhatsApp</button> <button class="p" onclick="cert(\''+id+'\','+c.m+',1)">Mark sent</button>'}
+  else st='<span style="color:var(--mu)">in '+dd+' days</span>';
+  return '<tr><td>'+mlab(c.m)+'</td><td>'+c.date+'</td><td>'+st+'</td><td>'+act+'</td></tr>';
+}
+function cert(id,m,on){const s=S.subs.find(x=>x.id===id);if(on)s.certs[m]=today();else delete s.certs[m];save();render()}
+function certMsg(id,m){
+  const s=S.subs.find(x=>x.id===id);
+  const msg='Congratulations '+s.client+'! You have completed '+mlab(m)+' with Map Presence. As a thank-you for your trust, here is your achievement certificate. We are proud to be part of your growth and look forward to the next milestone.';
+  window.open('https://wa.me/'+s.phone.replace(/\D/g,'')+'?text='+encodeURIComponent(msg),'_blank');
+}
+
 function subs(){
   const act=S.subs.filter(s=>s.active),ds=dueSoon();
+  const mrr=sum(act,s=>s.period==='year'?s.price/12:s.price);
   const list=[...S.subs].sort((a,b)=>(b.active-a.active)||a.due.localeCompare(b.due));
   const dflt=S.services.find(x=>x.name==='Monthly management')||S.services[0]||{name:'',price:''};
-  const card=s=>{const id=s.id;return `<div class="card sub${s.active?'':' off'}">
-    <div class="sh"><div><b>${esc(s.client)}</b><div class="note" style="margin:0">${esc(s.service)}, ${fmt(s.price)} per month${s.phone?', +'+esc(s.phone):''}${s.active?'':' (paused)'}</div></div>
+  const card=s=>{
+    const id=s.id,yr=s.period==='year';
+    const hist=S.orders.filter(o=>o.subId===id).sort((a,b)=>b.date.localeCompare(a.date));
+    const paid=sum(hist.filter(o=>o.status==='paid'),o=>o.amount);
+    return `<div class="card sub${s.active?'':' off'}">
+    <div class="sh"><div><b>${esc(s.client)}</b>${yr?' (website, yearly)':''}<div class="note" style="margin:0">${esc(s.service)}, ${fmt(s.price)} per ${yr?'year':'month'}${s.phone?', +'+esc(s.phone):''}${s.active?'':', paused'}</div>
+      <div class="note" style="margin:0">Client since ${esc(s.start)}, ${monthsWith(s.start)} months with you, ${fmt(paid)} paid to date</div></div>
     <div class="cdw">${s.active?`<span class="cd" data-due="${s.due}" data-rem="${s.rem}"></span>`:'<span class="cd" style="color:var(--mu)">Paused</span>'}
+    <label>Started on<input type="date" value="${s.start}" onchange="subF('${id}','start',this.value)"></label>
     <label>Renews on<input type="date" value="${s.due}" onchange="subF('${id}','due',this.value)"></label></div></div>
-    <div class="sa"><button class="p" onclick="renew('${id}')">Mark renewed</button><button class="s" onclick="remind('${id}')">WhatsApp reminder</button><button class="s" onclick="subF('${id}','active',${!s.active})">${s.active?'Pause':'Resume'}</button><button class="x" onclick="delSub('${id}')">Delete</button></div>
+    <div class="sa"><button class="p" onclick="renew('${id}')">Mark renewed</button><button class="s" onclick="remind('${id}')">WhatsApp reminder</button><button class="s" onclick="subF('${id}','active',${!s.active})">${s.active?'Pause':'Resume'}</button><button class="s" onclick="subF('${id}','cert',${!s.cert})">Certificates: ${s.cert?'on':'off'}</button><button class="x" onclick="delSub('${id}')">Delete</button></div>
     <div class="two"><div><h3>This month's tasks</h3>
       ${s.tasks.length?s.tasks.map(t=>`<label class="tk"><input type="checkbox" ${t.done?'checked':''} onchange="tk('${id}','${t.id}')"><span class="${t.done?'dn':''}">${esc(t.text)}</span><button class="x" onclick="delT('${id}','${t.id}')">Remove</button></label>`).join(''):'<div class="empty">No tasks yet.</div>'}
       <div class="f2"><input id="t_${id}" placeholder="Add a task for this client" onkeydown="if(event.key==='Enter')addT('${id}')"><button class="s" onclick="addT('${id}')">Add</button></div></div>
-    <div><h3>Notes</h3><textarea placeholder="What to do for this client this month" onchange="subF('${id}','notes',this.value)">${esc(s.notes)}</textarea></div></div></div>`};
+    <div><h3>Notes</h3><textarea placeholder="What to do for this client this month" onchange="subF('${id}','notes',this.value)">${esc(s.notes)}</textarea></div></div>
+    <div class="two" style="margin-top:16px"><div><h3>Payment history</h3>
+      ${hist.length?`<div class="w"><table><tr><th>Date</th><th class="n">Amount</th><th>Note</th><th></th></tr>${hist.map(o=>`<tr><td>${esc(o.date)}</td><td class="n">${fmt(o.amount)}</td><td>${esc(o.note)}</td><td><button class="x" onclick="delP('${o.id}')">Delete</button></td></tr>`).join('')}</table></div>`:'<div class="empty">No payments recorded yet.</div>'}
+      <div class="f2"><input type="date" id="pd_${id}" value="${today()}"><input type="number" step="0.01" min="0" id="pa_${id}" value="${s.price}"><button class="s" onclick="addPay('${id}')">Add payment</button></div>
+      <p class="note">Use Mark renewed when they pay for the next period. Use Add payment to log an earlier payment without moving the renewal date.</p></div>
+    <div><h3>Certificates</h3>${s.cert?`<div class="w"><table><tr><th>Milestone</th><th>Date</th><th>Status</th><th></th></tr>${certList(s).map(c=>crow(s,c)).join('')}</table></div>`:'<div class="empty">Certificates are off for this client.</div>'}</div></div></div>`};
   return `<div class="kpis">
-    <div class="kpi main"><span>Monthly recurring revenue</span><b>${fmt(sum(act,x=>x.price))}</b><small>${act.length} active subscribers</small></div>
+    <div class="kpi main"><span>Monthly recurring revenue</span><b>${fmt(mrr)}</b><small>${act.length} active clients (yearly fees count as price / 12)</small></div>
     <div class="kpi"><span>Renewals due soon</span><b class="a">${ds.filter(x=>msLeft(x.due)>=0).length}</b><small>Inside their reminder window</small></div>
-    <div class="kpi"><span>Overdue</span><b class="r">${S.subs.filter(x=>x.active&&msLeft(x.due)<0).length}</b><small>Past the renewal date</small></div></div>
-  <div class="card"><h3>Add subscriber</h3><div class="f">
+    <div class="kpi"><span>Overdue</span><b class="r">${S.subs.filter(x=>x.active&&msLeft(x.due)<0).length}</b><small>Past the renewal date</small></div>
+    <div class="kpi"><span>Certificates to send</span><b class="a">${certDue().length}</b><small>Due within 7 days</small></div></div>
+  <div class="card"><h3>Add client</h3><div class="f">
     <label>Client<input id="sbc" placeholder="Clinic or client name"></label>
     <label>WhatsApp number<input id="sbph" placeholder="9613123456 (country code, no +)"></label>
+    <label>Billing<select id="sbb" onchange="billCh()"><option value="month">Monthly subscription</option><option value="year">Yearly (website)</option></select></label>
     <label>Service<select id="sbs" onchange="$('#sbp').value=(S.services.find(x=>x.name===this.value)||{}).price||''">${S.services.map(x=>`<option${x.name===dflt.name?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
-    <label>Price per month ($)<input type="number" step="0.01" min="0" id="sbp" value="${dflt.price}"></label>
+    <label>Price per period ($)<input type="number" step="0.01" min="0" id="sbp" value="${dflt.price}"></label>
+    <label>Started on<input type="date" id="sbst" value="${today()}" onchange="autoDue()"></label>
     <label>Next renewal date<input type="date" id="sbd" value="${addMonth(today())}"></label>
     <label>Remind me (days before)<input type="number" min="1" id="sbr" value="3"></label>
-    <button class="p" onclick="addSub()">Add subscriber</button></div></div>
-  ${list.length?list.map(card).join(''):'<div class="card empty">No subscribers yet. Add your first one above.</div>'}`;
+    <label style="flex-direction:row;display:flex;align-items:center;gap:8px"><input type="checkbox" id="sbf" checked style="width:auto">Record the first payment on the start date</label>
+    <button class="p" onclick="addSub()">Add client</button></div></div>
+  ${list.length?list.map(card).join(''):'<div class="card empty">No clients yet. Add your first one above.</div>'}`;
+}
+function autoDue(){const st=$('#sbst').value;if(st)$('#sbd').value=addMonths(st,$('#sbb').value==='year'?12:1)}
+function billCh(){
+  const y=$('#sbb').value==='year';$('#sbr').value=y?14:3;
+  const v=S.services.find(x=>x.name===(y?'Website':'Monthly management'));
+  if(v){$('#sbs').value=v.name;$('#sbp').value=v.price}
+  autoDue();
 }
 function subF(id,k,v){const s=S.subs.find(x=>x.id===id);s[k]=v;save();if(k!=='notes')render()}
 function addSub(){
-  const c=$('#sbc').value.trim(),p=parseFloat($('#sbp').value),d=$('#sbd').value;
-  if(!c||isNaN(p)||!d){alert('Enter a client name, a price and a renewal date.');return}
-  S.subs.push({id:uid(),client:c,phone:$('#sbph').value.replace(/\D/g,''),service:$('#sbs').value,price:p,due:d,rem:parseInt($('#sbr').value)||3,active:true,notes:'',tasks:[]});
+  const c=$('#sbc').value.trim(),p=parseFloat($('#sbp').value),d=$('#sbd').value,st=$('#sbst').value,per=$('#sbb').value,id=uid();
+  if(!c||isNaN(p)||!d||!st){alert('Enter a client name, a price, a start date and a renewal date.');return}
+  S.subs.push({id,client:c,phone:$('#sbph').value.replace(/\D/g,''),service:$('#sbs').value,price:p,due:d,start:st,period:per,cert:per==='month',certs:{},rem:parseInt($('#sbr').value)||3,active:true,notes:'',tasks:[]});
+  if($('#sbf').checked)S.orders.push({id:uid(),subId:id,date:st,client:c,service:$('#sbs').value,amount:p,status:'paid',note:'First payment'});
   save();render();
 }
 function addT(id){const i=$('#t_'+id),v=i.value.trim();if(!v)return;S.subs.find(x=>x.id===id).tasks.push({id:uid(),text:v,done:false});save();render();$('#t_'+id).focus()}
 function tk(id,t){const x=S.subs.find(a=>a.id===id).tasks.find(a=>a.id===t);x.done=!x.done;save();render()}
 function delT(id,t){const s=S.subs.find(a=>a.id===id);s.tasks=s.tasks.filter(a=>a.id!==t);save();render()}
-function delSub(id){if(confirm('Delete this subscriber and its notes?')){S.subs=S.subs.filter(x=>x.id!==id);save();render()}}
+function delSub(id){if(confirm('Delete this client and its notes? Their payments stay in your orders.')){S.subs=S.subs.filter(x=>x.id!==id);save();render()}}
+function payOrder(s,date,amount,note){S.orders.push({id:uid(),subId:s.id,date,client:s.client,service:s.service,amount,status:'paid',note})}
+function addPay(id){
+  const s=S.subs.find(x=>x.id===id),d=$('#pd_'+id).value,a=parseFloat($('#pa_'+id).value);
+  if(!d||isNaN(a)){alert('Enter a date and an amount.');return}
+  payOrder(s,d,a,s.period==='year'?'Yearly payment':'Subscription payment');save();render();
+}
+function delP(oid){if(confirm('Delete this payment? It will also be removed from your revenue.')){S.orders=S.orders.filter(x=>x.id!==oid);save();render()}}
 function renew(id){
-  const s=S.subs.find(x=>x.id===id),n=addMonth(s.due);
-  if(!confirm('Record a paid '+fmt(s.price)+' order for '+s.client+' and move the renewal to '+n+'?'))return;
-  S.orders.push({id:uid(),date:today(),client:s.client,service:s.service,amount:s.price,status:'paid',note:'Monthly renewal'});
+  const s=S.subs.find(x=>x.id===id),n=addMonths(s.due,s.period==='year'?12:1);
+  if(!confirm('Record a paid '+fmt(s.price)+' payment for '+s.client+' and move the renewal to '+n+'?'))return;
+  payOrder(s,today(),s.price,s.period==='year'?'Yearly renewal':'Monthly renewal');
   s.due=n;s.tasks.forEach(t=>t.done=false);save();render();
 }
 function remind(id){
-  const s=S.subs.find(x=>x.id===id);
-  const msg='Hello '+s.client+', a quick reminder that your Map Presence monthly subscription renews on '+s.due+'. Let us know if you would like to continue so we can keep your Google Maps profile optimized without interruption. Thank you!';
+  const s=S.subs.find(x=>x.id===id),yr=s.period==='year';
+  const msg='Hello '+s.client+', a quick reminder that your '+(yr?'yearly website renewal':'Map Presence monthly subscription')+' is due on '+s.due+'. Let us know if you would like to continue so everything keeps running without interruption. Thank you!';
   window.open('https://wa.me/'+s.phone.replace(/\D/g,'')+'?text='+encodeURIComponent(msg),'_blank');
 }
 
@@ -363,7 +429,7 @@ function impJ(el){
   r.onload=()=>{try{const d=JSON.parse(r.result);
     if(!Array.isArray(d.orders)||!Array.isArray(d.expenses)||!Array.isArray(d.services))throw 0;
     if(!confirm('Replace the data in this browser with this backup?'))return;
-    S=d;if(!Array.isArray(S.subs))S.subs=[];save();render();
+    S=d;fixS();save();render();
   }catch(e){alert('This file is not a valid Map Presence backup.')}};
   r.readAsText(f);
 }
