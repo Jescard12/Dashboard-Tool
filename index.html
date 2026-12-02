@@ -21,6 +21,15 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 #login .f{grid-template-columns:1fr}
 #lerr{color:var(--rd);font-size:13px;min-height:18px;margin:10px 0 0}
 #st{font-size:12px}
+.sub.off{opacity:.65}
+.sh{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+.cdw{display:flex;gap:14px;align-items:flex-end}
+.cd{font-size:20px;font-weight:700}
+.sa{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.f2{display:flex;gap:8px;margin-top:8px}.f2 input{flex:1}
+label.tk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--tx);margin:6px 0}
+.tk input{width:auto}.tk span{flex:1}.tk .dn{text-decoration:line-through;color:var(--mu)}
+textarea{font:inherit;width:100%;min-height:110px;padding:9px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);resize:vertical}
 nav{display:flex;gap:4px;padding:10px 20px;overflow-x:auto}
 nav button{border:0;background:none;color:var(--mu);font:inherit;font-weight:600;padding:8px 14px;border-radius:8px;cursor:pointer;white-space:nowrap}
 nav button.on{background:var(--ac);color:#fff}
@@ -82,6 +91,7 @@ button.x{background:none;border:0;color:var(--rd);cursor:pointer;font:inherit}
 <nav>
   <button data-t="dash" onclick="go('dash')">Overview</button>
   <button data-t="orders" onclick="go('orders')">Orders</button>
+  <button data-t="subs" onclick="go('subs')">Subscribers</button>
   <button data-t="exps" onclick="go('exps')">Expenses</button>
   <button data-t="svc" onclick="go('svc')">Services</button>
   <button data-t="data" onclick="go('data')">Backup</button>
@@ -100,8 +110,8 @@ const SUPABASE_URL='https://chmmmaavxusjouipynjn.supabase.co';
 const SUPABASE_KEY='sb_publishable_yiBMHZlzR9wRejEIPQzsLg_B8D5rotj';
 let sb=null,user=null,saveT=null;
 const blank=()=>({services:[
-  {name:'Google Maps setup',price:120},{name:'Monthly management',price:50},{name:'Extra location',price:50},
-  {name:'Website',price:0},{name:'Social media',price:0}],orders:[],expenses:[]});
+  {name:'Google Maps setup',price:150},{name:'Monthly management',price:50},{name:'Extra location',price:90},
+  {name:'Website',price:0},{name:'Social media',price:0}],orders:[],expenses:[],subs:[]});
 function setStatus(t,c){const e=$('#st');e.textContent=t;e.className=c||''}
 async function load(){
   S=blank();
@@ -110,7 +120,7 @@ async function load(){
     if(error)throw error;
     if(data&&data.data&&Array.isArray(data.data.orders))S=data.data;
     else{try{const l=JSON.parse(localStorage.getItem(K));if(l&&Array.isArray(l.orders)){S=l;save()}}catch(e){}}
-    setStatus('Synced','g');
+    if(!Array.isArray(S.subs))S.subs=[];setStatus('Synced','g');
   }catch(e){setStatus('Not loaded','r');alert('Could not load your data: '+(e.message||e))}
 }
 function save(){
@@ -163,11 +173,12 @@ function render(){
   $('#mo').innerHTML='<option value="all">All time</option>'+ms.map(m=>`<option value="${m}">${ml(m)}</option>`).join('');
   $('#mo').value=M;
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===T));
-  $('#v').innerHTML=({dash,orders,exps,svc,data})[T]();
+  $('#v').innerHTML=({dash,orders,subs,exps,svc,data})[T]();tick();
 }
 
 function dash(){
   const c=calc(M),ms=mlist();
+  const ds=dueSoon(),ban=ds.length?`<div class="card" style="border-color:var(--am);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>${ds.length} subscriber${ds.length>1?'s':''} to remind:</b> ${ds.map(x=>esc(x.client)).join(', ')}</span><button class="s" onclick="go('subs')">Open subscribers</button></div>`:'';
   const label=M==='all'?'All time':ml(M);
   const margin=c.rev>0?Math.round(c.profit/c.rev*100)+'% margin':'No paid revenue yet';
   const roas=c.ads>0?(c.rev/c.ads).toFixed(1)+'x revenue per $1 of ads':'No ad spend';
@@ -177,7 +188,7 @@ function dash(){
     return k.length?k.map(([n,v])=>`<div class="row"><span class="nm">${esc(n)}</span><span class="tr"><i style="width:${Math.max(3,v/mx*100)}%"></i></span><span class="v">${fmt(v)}</span></div>`).join(''):'<div class="empty">Nothing recorded for this period.</div>'};
   const cm=ms.slice(0,8).reverse().map(m=>({m,...calc(m)}));
   const top=Math.max(1,...cm.map(x=>Math.max(x.rev,x.exp)));
-  return `
+  return ban+`
   <div class="kpis">
     <div class="kpi main"><span>Net profit · ${label}</span><b>${fmt(c.profit)}</b><small>${margin}</small></div>
     <div class="kpi"><span>Revenue (paid)</span><b>${fmt(c.rev)}</b><small>${c.paid.length} paid orders</small></div>
@@ -245,6 +256,71 @@ function addE(){
 }
 function delE(id){if(confirm('Delete this expense?')){S.expenses=S.expenses.filter(x=>x.id!==id);save();render()}}
 
+function addMonth(d){
+  const [y,m,day]=d.split('-').map(Number);
+  const t=new Date(Date.UTC(y,m,1));
+  const dim=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).getUTCDate();
+  t.setUTCDate(Math.min(day,dim));return t.toISOString().slice(0,10);
+}
+const msLeft=d=>new Date(d+'T00:00:00')-Date.now();
+function cd(d){
+  const ms=msLeft(d),a=Math.abs(ms),dd=Math.floor(a/864e5),h=Math.floor(a%864e5/36e5),m=Math.floor(a%36e5/6e4);
+  return (ms<0?'Overdue ':'')+dd+'d '+h+'h '+String(m).padStart(2,'0')+'m'+(ms<0?'':' left');
+}
+const cdc=(d,r)=>{const ms=msLeft(d);return ms<0?'r':ms<r*864e5?'a':'g'};
+function tick(){document.querySelectorAll('[data-due]').forEach(e=>{e.textContent=cd(e.dataset.due);e.className='cd '+cdc(e.dataset.due,+e.dataset.rem)})}
+function dueSoon(){return S.subs.filter(s=>s.active&&msLeft(s.due)<s.rem*864e5)}
+
+function subs(){
+  const act=S.subs.filter(s=>s.active),ds=dueSoon();
+  const list=[...S.subs].sort((a,b)=>(b.active-a.active)||a.due.localeCompare(b.due));
+  const dflt=S.services.find(x=>x.name==='Monthly management')||S.services[0]||{name:'',price:''};
+  const card=s=>{const id=s.id;return `<div class="card sub${s.active?'':' off'}">
+    <div class="sh"><div><b>${esc(s.client)}</b><div class="note" style="margin:0">${esc(s.service)}, ${fmt(s.price)} per month${s.phone?', +'+esc(s.phone):''}${s.active?'':' (paused)'}</div></div>
+    <div class="cdw">${s.active?`<span class="cd" data-due="${s.due}" data-rem="${s.rem}"></span>`:'<span class="cd" style="color:var(--mu)">Paused</span>'}
+    <label>Renews on<input type="date" value="${s.due}" onchange="subF('${id}','due',this.value)"></label></div></div>
+    <div class="sa"><button class="p" onclick="renew('${id}')">Mark renewed</button><button class="s" onclick="remind('${id}')">WhatsApp reminder</button><button class="s" onclick="subF('${id}','active',${!s.active})">${s.active?'Pause':'Resume'}</button><button class="x" onclick="delSub('${id}')">Delete</button></div>
+    <div class="two"><div><h3>This month's tasks</h3>
+      ${s.tasks.length?s.tasks.map(t=>`<label class="tk"><input type="checkbox" ${t.done?'checked':''} onchange="tk('${id}','${t.id}')"><span class="${t.done?'dn':''}">${esc(t.text)}</span><button class="x" onclick="delT('${id}','${t.id}')">Remove</button></label>`).join(''):'<div class="empty">No tasks yet.</div>'}
+      <div class="f2"><input id="t_${id}" placeholder="Add a task for this client" onkeydown="if(event.key==='Enter')addT('${id}')"><button class="s" onclick="addT('${id}')">Add</button></div></div>
+    <div><h3>Notes</h3><textarea placeholder="What to do for this client this month" onchange="subF('${id}','notes',this.value)">${esc(s.notes)}</textarea></div></div></div>`};
+  return `<div class="kpis">
+    <div class="kpi main"><span>Monthly recurring revenue</span><b>${fmt(sum(act,x=>x.price))}</b><small>${act.length} active subscribers</small></div>
+    <div class="kpi"><span>Renewals due soon</span><b class="a">${ds.filter(x=>msLeft(x.due)>=0).length}</b><small>Inside their reminder window</small></div>
+    <div class="kpi"><span>Overdue</span><b class="r">${S.subs.filter(x=>x.active&&msLeft(x.due)<0).length}</b><small>Past the renewal date</small></div></div>
+  <div class="card"><h3>Add subscriber</h3><div class="f">
+    <label>Client<input id="sbc" placeholder="Clinic or client name"></label>
+    <label>WhatsApp number<input id="sbph" placeholder="9613123456 (country code, no +)"></label>
+    <label>Service<select id="sbs" onchange="$('#sbp').value=(S.services.find(x=>x.name===this.value)||{}).price||''">${S.services.map(x=>`<option${x.name===dflt.name?' selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
+    <label>Price per month ($)<input type="number" step="0.01" min="0" id="sbp" value="${dflt.price}"></label>
+    <label>Next renewal date<input type="date" id="sbd" value="${addMonth(today())}"></label>
+    <label>Remind me (days before)<input type="number" min="1" id="sbr" value="3"></label>
+    <button class="p" onclick="addSub()">Add subscriber</button></div></div>
+  ${list.length?list.map(card).join(''):'<div class="card empty">No subscribers yet. Add your first one above.</div>'}`;
+}
+function subF(id,k,v){const s=S.subs.find(x=>x.id===id);s[k]=v;save();if(k!=='notes')render()}
+function addSub(){
+  const c=$('#sbc').value.trim(),p=parseFloat($('#sbp').value),d=$('#sbd').value;
+  if(!c||isNaN(p)||!d){alert('Enter a client name, a price and a renewal date.');return}
+  S.subs.push({id:uid(),client:c,phone:$('#sbph').value.replace(/\D/g,''),service:$('#sbs').value,price:p,due:d,rem:parseInt($('#sbr').value)||3,active:true,notes:'',tasks:[]});
+  save();render();
+}
+function addT(id){const i=$('#t_'+id),v=i.value.trim();if(!v)return;S.subs.find(x=>x.id===id).tasks.push({id:uid(),text:v,done:false});save();render();$('#t_'+id).focus()}
+function tk(id,t){const x=S.subs.find(a=>a.id===id).tasks.find(a=>a.id===t);x.done=!x.done;save();render()}
+function delT(id,t){const s=S.subs.find(a=>a.id===id);s.tasks=s.tasks.filter(a=>a.id!==t);save();render()}
+function delSub(id){if(confirm('Delete this subscriber and its notes?')){S.subs=S.subs.filter(x=>x.id!==id);save();render()}}
+function renew(id){
+  const s=S.subs.find(x=>x.id===id),n=addMonth(s.due);
+  if(!confirm('Record a paid '+fmt(s.price)+' order for '+s.client+' and move the renewal to '+n+'?'))return;
+  S.orders.push({id:uid(),date:today(),client:s.client,service:s.service,amount:s.price,status:'paid',note:'Monthly renewal'});
+  s.due=n;s.tasks.forEach(t=>t.done=false);save();render();
+}
+function remind(id){
+  const s=S.subs.find(x=>x.id===id);
+  const msg='Hello '+s.client+', a quick reminder that your Map Presence monthly subscription renews on '+s.due+'. Let us know if you would like to continue so we can keep your Google Maps profile optimized without interruption. Thank you!';
+  window.open('https://wa.me/'+s.phone.replace(/\D/g,'')+'?text='+encodeURIComponent(msg),'_blank');
+}
+
 function svc(){
   return `<div class="card"><h3>Services and default prices</h3>
   <div class="w"><table><tr><th>Service</th><th class="n">Default price ($)</th><th>Orders</th><th></th></tr>
@@ -287,13 +363,13 @@ function impJ(el){
   r.onload=()=>{try{const d=JSON.parse(r.result);
     if(!Array.isArray(d.orders)||!Array.isArray(d.expenses)||!Array.isArray(d.services))throw 0;
     if(!confirm('Replace the data in this browser with this backup?'))return;
-    S=d;save();render();
+    S=d;if(!Array.isArray(S.subs))S.subs=[];save();render();
   }catch(e){alert('This file is not a valid Map Presence backup.')}};
   r.readAsText(f);
 }
 function wipe(){if(confirm('Delete everything? Export a backup first if you need it.')){S=blank();save();render()}}
 
-boot();
+setInterval(tick,30000);boot();
 </script>
 </body>
 </html>
