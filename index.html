@@ -271,6 +271,7 @@ const cdc=(d,r)=>{const ms=msLeft(d);return ms<0?'r':ms<r*864e5?'a':'g'};
 function tick(){document.querySelectorAll('[data-due]').forEach(e=>{e.textContent=cd(e.dataset.due);e.className='cd '+cdc(e.dataset.due,+e.dataset.rem)})}
 function dueSoon(){return S.subs.filter(s=>s.active&&msLeft(s.due)<s.rem*864e5)}
 
+let SF='all',SS='added';
 const MS=[3,6,12,18,24];
 const mlab=m=>m<12?m+' months':m===12?'1 year':m===18?'1.5 years':(m/12)+' years';
 function addMonths(d,n){
@@ -311,7 +312,16 @@ function subs(){
   const mon=act.filter(s=>s.period!=='year'),yrs=act.filter(s=>s.period==='year');
   const mrr=sum(mon,s=>s.price);
   const nextY=[...yrs].sort((a,b)=>a.due.localeCompare(b.due))[0];
-  const list=[...S.subs].sort((a,b)=>(b.active-a.active)||a.due.localeCompare(b.due));
+  let list=[...S.subs];
+  if(SF==='month')list=list.filter(s=>s.period!=='year');
+  if(SF==='year')list=list.filter(s=>s.period==='year');
+  if(SF==='soon')list=list.filter(s=>s.active&&msLeft(s.due)>=0&&msLeft(s.due)<s.rem*864e5);
+  if(SF==='over')list=list.filter(s=>s.active&&msLeft(s.due)<0);
+  if(SF==='paused')list=list.filter(s=>!s.active);
+  if(SS==='due')list.sort((a,b)=>a.due.localeCompare(b.due));
+  if(SS==='name')list.sort((a,b)=>a.client.localeCompare(b.client));
+  if(SS==='start')list.sort((a,b)=>a.start.localeCompare(b.start));
+  const opt=(v,cur,t)=>`<option value="${v}"${v===cur?' selected':''}>${t}</option>`;
   const dflt=S.services.find(x=>x.name==='Monthly management')||S.services[0]||{name:'',price:''};
   const card=s=>{
     const id=s.id,yr=s.period==='year';
@@ -350,7 +360,11 @@ function subs(){
     <label>Remind me (days before)<input type="number" min="1" id="sbr" value="3"></label>
     <label style="flex-direction:row;display:flex;align-items:center;gap:8px"><input type="checkbox" id="sbf" checked style="width:auto">Record the first payment on the start date</label>
     <button class="p" onclick="addSub()">Add client</button></div></div>
-  ${list.length?list.map(card).join(''):'<div class="card empty">No clients yet. Add your first one above.</div>'}`;
+  <div class="card" style="display:flex;flex-wrap:wrap;gap:16px;align-items:end">
+    <label>Show<select onchange="SF=this.value;render()">${opt('all',SF,'All clients')}${opt('month',SF,'Monthly only')}${opt('year',SF,'Yearly (website) only')}${opt('soon',SF,'Renewal due soon')}${opt('over',SF,'Overdue')}${opt('paused',SF,'Paused')}</select></label>
+    <label>Sort by<select onchange="SS=this.value;render()">${opt('added',SS,'Order added (default)')}${opt('due',SS,'Renewal date')}${opt('name',SS,'Name A to Z')}${opt('start',SS,'Start date')}</select></label>
+    <span class="note" style="margin:0">The order only changes when you change these settings, never when dates change.</span></div>
+  ${list.length?list.map(card).join(''):`<div class="card empty">${S.subs.length?'No clients match this filter.':'No clients yet. Add your first one above.'}</div>`}`;
 }
 function autoDue(){const st=$('#sbst').value;if(st)$('#sbd').value=addMonths(st,$('#sbb').value==='year'?12:1)}
 function billCh(){
